@@ -34,6 +34,9 @@ export default function App() {
   const [user, setUser] = useState<any>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [organizationName, setOrganizationName] = useState("");
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [authError, setAuthError] = useState("");
   const [tab, setTab] = useState<TabId>("overview");
   const [toast, setToast] = useState("");
@@ -111,10 +114,24 @@ export default function App() {
     }
   }, [user, selectedDatasetId]);
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError("");
+    let accountCreated = false;
     try {
+      if (authMode === "register") {
+        await apiFetch("/auth/register", {
+          method: "POST",
+          body: JSON.stringify({
+            email,
+            password,
+            full_name: fullName,
+            organization_name: organizationName,
+          }),
+        });
+        accountCreated = true;
+      }
+
       const res = await apiFetch("/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password }),
@@ -122,7 +139,12 @@ export default function App() {
       setToken(res.access_token);
       setUser(res.user);
     } catch (err: any) {
-      setAuthError(err.message);
+      setAuthError(
+        accountCreated
+          ? `Account created, but sign-in failed: ${err.message}. Please sign in.`
+          : err.message,
+      );
+      if (accountCreated) setAuthMode("login");
     }
   };
 
@@ -237,7 +259,7 @@ export default function App() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-950 p-6">
         <form
-          onSubmit={handleLogin}
+          onSubmit={handleAuthSubmit}
           className="w-full max-w-md space-y-5 rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-2xl"
         >
           <div className="flex items-center gap-3">
@@ -253,12 +275,43 @@ export default function App() {
             </div>
           )}
           <div className="space-y-3">
+            {authMode === "register" && (
+              <>
+                <label className="block text-xs text-slate-300">
+                  Full name
+                  <input
+                    type="text"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    required
+                    maxLength={120}
+                    autoComplete="name"
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                  />
+                </label>
+                <label className="block text-xs text-slate-300">
+                  Organization
+                  <input
+                    type="text"
+                    value={organizationName}
+                    onChange={(e) => setOrganizationName(e.target.value)}
+                    required
+                    minLength={2}
+                    maxLength={120}
+                    autoComplete="organization"
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                  />
+                </label>
+              </>
+            )}
             <label className="block text-xs text-slate-300">
               Email
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="email"
                 className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
               />
             </label>
@@ -268,6 +321,9 @@ export default function App() {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={authMode === "register" ? 8 : 1}
+                autoComplete={authMode === "register" ? "new-password" : "current-password"}
                 className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
               />
             </label>
@@ -276,7 +332,19 @@ export default function App() {
             type="submit"
             className="w-full rounded-lg bg-sky-500 py-2.5 text-sm font-semibold text-slate-950 hover:bg-sky-400"
           >
-            Sign In to SOC Workspace
+            {authMode === "login" ? "Sign In to SOC Workspace" : "Create Account & Sign In"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAuthMode(authMode === "login" ? "register" : "login");
+              setAuthError("");
+            }}
+            className="w-full text-xs text-sky-300 hover:text-sky-200"
+          >
+            {authMode === "login"
+              ? "Need an account? Create an organization"
+              : "Already have an account? Sign in"}
           </button>
         </form>
       </div>
